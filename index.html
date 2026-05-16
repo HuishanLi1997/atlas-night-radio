@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html class="atlas-theme" data-theme="dark" lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/atlas-theme.css">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>深夜电台 - Atlas</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0a0a0f;
+    --glass: rgba(255,255,255,0.06);
+    --glass-border: rgba(255,255,255,0.08);
+    --accent: #a78bfa;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'PingFang SC','Microsoft YaHei',sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+  #stars-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .back-link {
+    position: fixed;
+    top: 16px;
+    left: 20px;
+    z-index: 10;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+    transition: color .3s;
+  }
+  .back-link:hover { color: var(--accent); }
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 60px 20px 40px;
+    display: grid;
+    grid-template-columns: 260px 1fr 280px;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .container { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 20px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .panel h2 {
+    font-size: 16px;
+    color: var(--accent);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .playlist-item {
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background .2s, transform .2s;
+    font-size: 14px;
+    border-left: 3px solid transparent;
+  }
+  .playlist-item:hover, .playlist-item.active {
+    background: rgba(167,139,250,0.12);
+    border-left-color: var(--accent);
+  }
+  .playlist-item.active { font-weight: 600; }
+  .center-wrap { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+  .player-box {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+  /* SVG player */
+  .radio-svg {
+    width: 220px;
+    height: 220px;
+    filter: drop-shadow(0 0 20px rgba(167,139,250,0.25));
+  }
+  .disc { transform-origin: 110px 110px; }
+  .bar { transform-origin: bottom center; }
+
+  .story-area {
+    width: 100%;
+    min-height: 140px;
+    max-height: 320px;
+    overflow-y: auto;
+    line-height: 1.8;
+    font-size: 15px;
+    color: #cbd5e1;
+    background: rgba(0,0,0,0.15);
+    border-radius: 12px;
+    padding: 16px;
+    white-space: pre-wrap;
+  }
+  .story-area::-webkit-scrollbar { width: 6px; }
+  .story-area::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+  .loading {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    color: var(--accent);
+    font-size: 14px;
+  }
+  .loading.active { display: flex; }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(167,139,250,0.3);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn {
+    background: rgba(167,139,250,0.15);
+    border: 1px solid rgba(167,139,250,0.35);
+    color: var(--text);
+    padding: 8px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all .2s;
+  }
+  .btn:hover { background: rgba(167,139,250,0.3); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .slider-wrap { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  input[type=range] {
+    width: 120px;
+    accent-color: var(--accent);
+  }
+
+  .gen-box {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .gen-box input {
+    flex: 1;
+    min-width: 200px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid var(--glass-border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 10px;
+    outline: none;
+  }
+  .gen-box input::placeholder { color: #64748b; }
+
+  .right-col { display: flex; flex-direction: column; gap: 20px; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+  .toggle {
+    width: 40px; height: 22px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 11px;
+    position: relative;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 18px; height: 18px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform .2s;
+  }
+  .toggle.on::after { transform: translateX(18px); }
+
+  .meteor {
+    position: fixed;
+    width: 2px; height: 2px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 6px 1px rgba(255,255,255,0.8);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+</style>
+</head>
+<body>
+<script>
+(function(){
+  if(document.querySelector('.atlas-nav')) return;
+  var nav = document.createElement('nav');
+  nav.className = 'atlas-nav';
+  nav.innerHTML = '<div class="atlas-nav-inner"><a href="/" class="atlas-nav-logo">ATLAS</a><div class="atlas-nav-links"><a href="/">首页</a><a href="https://github.com/atlas" target="_blank">GitHub</a><button class="atlas-theme-toggle" onclick="AtlasTheme.toggle()" title="切换主题">🌙</button></div></div>';
+  document.body.insertBefore(nav, document.body.firstChild);
+  var spacer = document.createElement('div');
+  spacer.style.height = '60px';
+  document.body.insertBefore(spacer, nav.nextSibling);
+})();
+</script>
+<canvas id="stars-canvas"></canvas>
+<a class="back-link" href="/">&#8592; Atlas</a>
+
+<div class="container">
+  <!-- Playlist -->
+  <div class="panel">
+    <h2><span>&#9836;</span> 今日节目单</h2>
+    <div id="playlist">
+      <div class="playlist-item" data-title="一只在月球上种花的兔子">月球花匠</div>
+      <div class="playlist-item" data-title="深海里的星星邮局">星星邮局</div>
+      <div class="playlist-item" data-title="会说话的旧沙发">旧沙发的心事</div>
+      <div class="playlist-item" data-title="云朵棉花糖工厂">棉花糖工厂</div>
+      <div class="playlist-item" data-title="时间尽头的咖啡馆">时间咖啡馆</div>
+    </div>
+  </div>
+
+  <!-- Center player -->
+  <div class="panel center-wrap">
+    <div class="player-box">
+      <svg class="radio-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg">
+        <!-- Outer ring -->
+        <circle cx="110" cy="110" r="100" fill="none" stroke="rgba(167,139,250,0.25)" stroke-width="2"/>
+        <circle cx="110" cy="110" r="92" fill="none" stroke="rgba(167,139,250,0.12)" stroke-width="1"/>
+        <!-- Disc -->
+        <g class="disc" id="disc">
+          <circle cx="110" cy="110" r="78" fill="#12121a" stroke="rgba(167,139,250,0.2)" stroke-width="2"/>
+          <circle cx="110" cy="110" r="60" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="18"/>
+          <circle cx="110" cy="110" r="28" fill="#1a1a25" stroke="rgba(167,139,250,0.3)" stroke-width="1"/>
+          <circle cx="110" cy="110" r="10" fill="#0a0a0f"/>
+          <!-- groove lines -->
+          <circle cx="110" cy="110" r="52" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="1"/>
+          <circle cx="110" cy="110" r="68" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="1"/>
+        </g>
+        <!-- Audio bars -->
+        <g transform="translate(0,180)">
+          <rect class="bar" x="70" y="0" width="6" height="20" rx="3" fill="#a78bfa" opacity="0.8"/>
+          <rect class="bar" x="82" y="0" width="6" height="20" rx="3" fill="#c4b5fd" opacity="0.7"/>
+          <rect class="bar" x="94" y="0" width="6" height="20" rx="3" fill="#a78bfa" opacity="0.8"/>
+          <rect class="bar" x="106" y="0" width="6" height="20" rx="3" fill="#c4b5fd" opacity="0.7"/>
+          <rect class="bar" x="118" y="0" width="6" height="20" rx="3" fill="#a78bfa" opacity="0.8"/>
+          <rect class="bar" x="130" y="0" width="6" height="20" rx="3" fill="#c4b5fd" opacity="0.7"/>
+          <rect class="bar" x="142" y="0" width="6" height="20" rx="3" fill="#a78bfa" opacity="0.8"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <span>正在编织梦境...</span>
+    </div>
+
+    <div class="story-area" id="story">点击左侧节目单，或输入主题生成专属睡前故事...</div>
+
+    <div class="controls" id="tts-controls" style="display:none;">
+      <button class="btn" id="btn-play">&#9658; 朗读</button>
+      <button class="btn" id="btn-pause">&#10074;&#10074; 暂停</button>
+      <button class="btn" id="btn-stop">&#9632; 停止</button>
+      <div class="slider-wrap">
+        <span>语速</span>
+        <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1">
+        <span id="rate-val">1.0x</span>
+      </div>
+    </div>
+    <div class="hint" id="tts-hint" style="display:none; text-align:center; width:100%;">请手动阅读</div>
+
+    <div class="gen-box">
+      <input type="text" id="theme-input" placeholder="输入故事主题，例如：一只在月球上种花的兔子">
+      <button class="btn" id="btn-gen">生成故事</button>
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div class="right-col">
+    <div class="panel">
+      <h2><span>&#127925;</span> 氛围音</h2>
+      <div class="switch-row">
+        <span>低频白噪音</span>
+        <div class="toggle" id="ambience-toggle"></div>
+      </div>
+      <p class="hint" style="margin-top:10px;">持续的微弱正弦波，帮助你放松入梦。</p>
+    </div>
+    <div class="panel">
+      <h2><span>&#9733;</span> 关于</h2>
+      <p class="hint">深夜电台由 Pollinations AI 驱动，生成温暖的睡前故事。建议佩戴耳机，开启氛围音，调暗屏幕。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== Starfield ===== */
+const starCanvas = document.getElementById('stars-canvas');
+const sctx = starCanvas.getContext('2d');
+let W, H, stars = [];
+function resizeStars() { W = starCanvas.width = innerWidth; H = starCanvas.height = innerHeight; }
+window.addEventListener('resize', resizeStars); resizeStars();
+for(let i=0;i<180;i++) stars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.5+0.3,o:Math.random(),s:Math.random()*0.3+0.05});
+function drawStars() {
+  sctx.clearRect(0,0,W,H);
+  stars.forEach(st=>{
+    st.y -= st.s; if(st.y<0) st.y=H;
+    st.o += (Math.random()-0.5)*0.02; if(st.o<0.2) st.o=0.2; if(st.o>1) st.o=1;
+    sctx.beginPath(); sctx.arc(st.x,st.y,st.r,0,Math.PI*2); sctx.fillStyle=`rgba(255,255,255,${st.o})`; sctx.fill();
+  });
+  requestAnimationFrame(drawStars);
+}
+drawStars();
+
+/* Meteors */
+function spawnMeteor() {
+  const m = document.createElement('div'); m.className='meteor';
+  const sx = Math.random()*(W-200)+100, sy = Math.random()*(H/3);
+  m.style.left = sx+'px'; m.style.top = sy+'px';
+  document.body.appendChild(m);
+  let p=0; const len=120, dur=60;
+  function anim() {
+    p++; const x=sx+p*6, y=sy+p*3;
+    m.style.left=x+'px'; m.style.top=y+'px';
+    m.style.opacity = p<10 ? p/10 : p>dur-10 ? (dur-p)/10 : 1;
+    m.style.boxShadow = `-${Math.min(p,20)}px -${Math.min(p*0.5,10)}px 6px 1px rgba(255,255,255,0.8)`;
+    if(p<dur && x<W && y<H) requestAnimationFrame(anim);
+    else m.remove();
+  }
+  requestAnimationFrame(anim);
+  setTimeout(spawnMeteor, Math.random()*6000+4000);
+}
+setTimeout(spawnMeteor, 3000);
+
+/* ===== SVG animations ===== */
+let discRot = 0, isPlaying = false;
+const disc = document.getElementById('disc');
+const bars = document.querySelectorAll('.bar');
+function animateDisc() {
+  if(isPlaying) discRot += 0.6;
+  disc.setAttribute('transform', `rotate(${discRot} 110 110)`);
+  bars.forEach((bar,i)=>{
+    const h = isPlaying ? 6 + Math.abs(Math.sin(Date.now()/200+i))*18 : 6;
+    bar.setAttribute('height', h);
+    bar.setAttribute('y', 20-h);
+  });
+  requestAnimationFrame(animateDisc);
+}
+animateDisc();
+
+/* ===== Playlist ===== */
+const playlistItems = document.querySelectorAll('.playlist-item');
+const storyEl = document.getElementById('story');
+const loadingEl = document.getElementById('loading');
+let currentStory = '';
+
+playlistItems.forEach(item=>{
+  item.addEventListener('click', ()=>{
+    playlistItems.forEach(i=>i.classList.remove('active'));
+    item.classList.add('active');
+    loadStory(item.dataset.title);
+  });
+});
+
+async function loadStory(theme) {
+  stopTTS();
+  loadingEl.classList.add('active');
+  storyEl.textContent = '';
+  try {
+    const url = `https://text.pollinations.ai/用中文写一个300字的睡前故事，主题是：${encodeURIComponent(theme)}?seed=${Math.floor(Math.random() * 4294967295)}`;
+    const res = await fetch(url);
+    const text = await res.text();
+    currentStory = text.trim();
+    storyEl.textContent = currentStory;
+    isPlaying = true;
+    setupTTS();
+  } catch(e) {
+    storyEl.textContent = '网络出了点小问题，请稍后再试...';
+  } finally {
+    loadingEl.classList.remove('active');
+  }
+}
+
+/* ===== Generate ===== */
+document.getElementById('btn-gen').addEventListener('click', ()=>{
+  const val = document.getElementById('theme-input').value.trim();
+  if(!val) return;
+  playlistItems.forEach(i=>i.classList.remove('active'));
+  loadStory(val);
+});
+document.getElementById('theme-input').addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('btn-gen').click(); });
+
+/* ===== TTS ===== */
+const ttsControls = document.getElementById('tts-controls');
+const ttsHint = document.getElementById('tts-hint');
+let voices = [];
+let zhVoice = null;
+function loadVoices() {
+  voices = window.speechSynthesis.getVoices();
+  zhVoice = voices.find(v=>v.lang.startsWith('zh')) || null;
+}
+if(speechSynthesis.onvoiceschanged!==undefined) speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+function setupTTS() {
+  if(!window.speechSynthesis) { ttsHint.style.display='block'; ttsControls.style.display='none'; return; }
+  ttsHint.style.display='none'; ttsControls.style.display='flex';
+}
+let utter = null;
+function speak() {
+  if(!currentStory) return;
+  window.speechSynthesis.cancel();
+  utter = new SpeechSynthesisUtterance(currentStory);
+  utter.lang = 'zh-CN';
+  utter.rate = parseFloat(document.getElementById('rate').value);
+  if(zhVoice) utter.voice = zhVoice;
+  utter.onend = ()=>{ isPlaying=false; };
+  utter.onerror = ()=>{ isPlaying=false; };
+  isPlaying = true;
+  window.speechSynthesis.speak(utter);
+}
+function pauseTTS() { window.speechSynthesis.pause(); isPlaying=false; }
+function resumeTTS() { window.speechSynthesis.resume(); isPlaying=true; }
+function stopTTS() { window.speechSynthesis.cancel(); isPlaying=false; }
+
+document.getElementById('btn-play').addEventListener('click', ()=>{
+  if(window.speechSynthesis.paused) resumeTTS();
+  else if(window.speechSynthesis.speaking) return;
+  else speak();
+});
+document.getElementById('btn-pause').addEventListener('click', pauseTTS);
+document.getElementById('btn-stop').addEventListener('click', stopTTS);
+document.getElementById('rate').addEventListener('input', e=>{
+  document.getElementById('rate-val').textContent = parseFloat(e.target.value).toFixed(1)+'x';
+});
+
+/* ===== Ambience ===== */
+let audioCtx = null, osc = null, gain = null;
+const ambToggle = document.getElementById('ambience-toggle');
+ambToggle.addEventListener('click', ()=>{
+  ambToggle.classList.toggle('on');
+  if(ambToggle.classList.contains('on')) {
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    osc = audioCtx.createOscillator();
+    gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 100;
+    gain.gain.value = 0.015;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+  } else {
+    if(osc) { try{osc.stop();}catch(e){} }
+    if(audioCtx) { try{audioCtx.close();}catch(e){} }
+    osc=null; audioCtx=null;
+  }
+});
+</script>
+<footer class="atlas-footer"><div class="atlas-footer-inner"><p style="margin-bottom:8px;"><a href="https://beian.miit.gov.cn/" target="_blank">陕ICP备2026008411号</a></p><p>Copyright &copy; 2016-2026 Atlas. All rights reserved.</p></div></footer><script src="/assets/atlas-theme.js"></script>
+</body>
+</html>
